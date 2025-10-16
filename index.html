@@ -1,0 +1,361 @@
+index.html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Captcha Viewer (Human-in-the-loop)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #0b0c10;
+      --fg: #e6e6e6;
+      --muted: #8892a0;
+      --acc: #4da3ff;
+      --err: #ff5c5c;
+      --ok: #42c57b;
+      --card: #13141a;
+      --input: #1a1c24;
+      --border: #2a2d36;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      background: var(--bg);
+      color: var(--fg);
+      height: 100%;
+    }
+    a { color: var(--acc); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap {
+      max-width: 920px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+    header {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    .brand {
+      display: flex; gap: 12px; align-items: center;
+    }
+    .logo {
+      width: 36px; height: 36px; border-radius: 8px;
+      background: linear-gradient(135deg, var(--acc), #7dd3fc);
+      display: grid; place-items: center; color: #001627; font-weight: 900;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+    @media (min-width: 900px) {
+      .grid {
+        grid-template-columns: 1.1fr 0.9fr;
+      }
+    }
+    .row { display: flex; gap: 8px; align-items: stretch; }
+    .row > * { flex: 1; }
+    input[type="text"], input[type="url"] {
+      background: var(--input);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      outline: none;
+      width: 100%;
+    }
+    input[type="text"]:focus, input[type="url"]:focus {
+      border-color: var(--acc);
+      box-shadow: 0 0 0 3px #4da3ff22;
+    }
+    button {
+      background: var(--acc);
+      border: none;
+      color: #041423;
+      border-radius: 8px;
+      padding: 12px 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button.secondary {
+      background: transparent;
+      color: var(--fg);
+      border: 1px solid var(--border);
+    }
+    button.ghost {
+      background: transparent;
+      color: var(--muted);
+      border: 1px dashed var(--border);
+    }
+    .imgWrap {
+      display: grid;
+      grid-template-rows: auto 1fr;
+      gap: 12px;
+    }
+    .imgStage {
+      min-height: 220px;
+      display: grid;
+      place-items: center;
+      border-radius: 10px;
+      border: 1px dashed var(--border);
+      background:
+        radial-gradient(transparent 0 8px, var(--card) 8px) 0 0 / 16px 16px,
+        radial-gradient(transparent 0 8px, var(--card) 8px) 8px 8px / 16px 16px,
+        var(--card);
+      overflow: hidden;
+      position: relative;
+    }
+    .status {
+      font-size: 14px; color: var(--muted);
+    }
+    .note {
+      font-size: 12px; color: var(--muted);
+    }
+    .ok { color: var(--ok); }
+    .err { color: var(--err); }
+    img#captchaImg {
+      max-width: 100%;
+      max-height: 420px;
+      object-fit: contain;
+      image-rendering: -webkit-optimize-contrast;
+      image-rendering: crisp-edges;
+    }
+    .solved {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      font-weight: 700;
+      font-size: 20px;
+      letter-spacing: 2px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: #0b3a1f88;
+      border: 1px solid #1a6f3f;
+      color: #d2ffe7;
+      display: inline-block;
+      min-width: 160px;
+      text-align: center;
+    }
+    .kbd {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono";
+      font-size: 12px;
+      background: #00000033;
+      border: 1px solid var(--border);
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+    footer {
+      margin-top: 24px;
+      color: var(--muted);
+      font-size: 12px;
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <div class="logo" aria-hidden="true">CV</div>
+        <div>
+          <div style="font-weight:800">Captcha Viewer</div>
+          <div class="note">Human-in-the-loop transcription tool for testing and accessibility</div>
+        </div>
+      </div>
+      <div class="note">MIT Licensed</div>
+    </header>
+
+    <div class="card" style="margin-bottom:16px">
+      <form id="urlForm">
+        <label for="imgUrl" class="note" style="display:block;margin-bottom:6px">Captcha image URL (query param ?url=... also supported):</label>
+        <div class="row">
+          <input id="imgUrl" type="url" placeholder="https://example.com/captcha.jpg" autocomplete="url" />
+          <button type="submit" title="Load image">Load</button>
+          <button type="button" id="resetBtn" class="secondary" title="Reset to default sample">Reset</button>
+        </div>
+        <div class="note" style="margin-top:6px">
+          Tip: Append ?url=https://captcha.com/images/captcha/botdetect3-captcha-blackoverlap.jpg to the page URL to load that image directly.
+        </div>
+      </form>
+    </div>
+
+    <div class="grid">
+      <div class="card imgWrap">
+        <div class="row" style="align-items:center; justify-content:space-between;">
+          <div class="status" id="imgStatus">Loading image…</div>
+          <button id="reloadBtn" class="ghost" type="button">Reload</button>
+        </div>
+        <div class="imgStage">
+          <img id="captchaImg" alt="Captcha to transcribe" crossorigin="anonymous">
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="status" style="margin-bottom:8px">
+          Enter the characters you see in the image. Press <span class="kbd">Enter</span> to submit.
+        </div>
+        <form id="solveForm" autocomplete="off">
+          <div class="row" style="margin-bottom:10px">
+            <input id="solveInput" type="text" inputmode="latin" pattern="[A-Za-z0-9]*" placeholder="Type captcha here…" aria-label="Captcha text" autofocus />
+            <button id="submitBtn" type="submit">Submit solution</button>
+          </div>
+        </form>
+        <div class="status" id="timerStatus" style="margin-bottom:10px;"></div>
+        <div id="resultWrap" style="display:none;">
+          <div class="status" style="margin-bottom:6px">Solved text:</div>
+          <div id="solvedText" class="solved" aria-live="polite"></div>
+        </div>
+        <div class="note" style="margin-top:12px">
+          This tool does not bypass security. It simply displays a CAPTCHA image and lets a human transcribe it for testing or accessibility workflows.
+        </div>
+      </div>
+    </div>
+
+    <footer>
+      <div>Image fetched client-side. Some hosts may block cross-origin access.</div>
+      <div><a href="#" id="permalink">Permalink to this image</a></div>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      const qs = new URLSearchParams(window.location.search);
+      const defaultSrc = 'sample.png'; // uses attached sample by default
+      const img = document.getElementById('captchaImg');
+      const imgStatus = document.getElementById('imgStatus');
+      const imgUrlInput = document.getElementById('imgUrl');
+      const urlForm = document.getElementById('urlForm');
+      const resetBtn = document.getElementById('resetBtn');
+      const reloadBtn = document.getElementById('reloadBtn');
+      const solveForm = document.getElementById('solveForm');
+      const solveInput = document.getElementById('solveInput');
+      const resultWrap = document.getElementById('resultWrap');
+      const solvedText = document.getElementById('solvedText');
+      const timerStatus = document.getElementById('timerStatus');
+      const permalink = document.getElementById('permalink');
+
+      let currentUrl = qs.get('url') || defaultSrc;
+      let timerId = null;
+      let startTs = null;
+
+      function setPermalink(src) {
+        const u = new URL(window.location.href);
+        if (src && src !== defaultSrc) {
+          u.searchParams.set('url', src);
+        } else {
+          u.searchParams.delete('url');
+        }
+        permalink.href = u.toString();
+      }
+
+      function humanTimerStart() {
+        clearInterval(timerId);
+        startTs = Date.now();
+        const target = startTs + 15000; // 15 seconds
+        const tick = () => {
+          const now = Date.now();
+          const remain = Math.max(0, Math.ceil((target - now) / 1000));
+          if (remain > 0) {
+            timerStatus.textContent = `Timer: ${remain}s to input before timeout hint.`;
+          } else {
+            timerStatus.textContent = 'Hint: Captchas are designed to be solved by humans. Please type what you see above.';
+            clearInterval(timerId);
+          }
+        };
+        tick();
+        timerId = setInterval(tick, 250);
+      }
+
+      function loadImage(src) {
+        resultWrap.style.display = 'none';
+        solvedText.textContent = '';
+        imgStatus.textContent = 'Loading image…';
+        img.src = '';
+        img.src = src;
+        setPermalink(src);
+        imgUrlInput.value = src;
+        humanTimerStart();
+      }
+
+      img.addEventListener('load', () => {
+        imgStatus.innerHTML = `Loaded <span class="ok">OK</span> · ${escapeHtml(img.src)}`;
+        solveInput.focus();
+      });
+
+      img.addEventListener('error', () => {
+        imgStatus.innerHTML = `Load <span class="err">failed</span>. Check URL or CORS policy.`;
+      });
+
+      urlForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const v = imgUrlInput.value.trim();
+        if (v) {
+          currentUrl = v;
+          loadImage(currentUrl);
+          const u = new URL(window.location.href);
+          u.searchParams.set('url', v);
+          history.replaceState({}, '', u.toString());
+        }
+      });
+
+      resetBtn.addEventListener('click', () => {
+        currentUrl = defaultSrc;
+        imgUrlInput.value = defaultSrc;
+        const u = new URL(window.location.href);
+        u.searchParams.delete('url');
+        history.replaceState({}, '', u.toString());
+        loadImage(currentUrl);
+      });
+
+      reloadBtn.addEventListener('click', () => {
+        // bust cache
+        const bust = (url) => {
+          try {
+            const u = new URL(url);
+            u.searchParams.set('_', String(Date.now()));
+            return u.toString();
+          } catch {
+            // relative
+            const s = url.includes('?') ? '&' : '?';
+            return url + s + '_=' + Date.now();
+          }
+        };
+        loadImage(bust(currentUrl));
+      });
+
+      solveForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const v = solveInput.value.trim();
+        if (!v) return;
+        resultWrap.style.display = 'block';
+        solvedText.textContent = v;
+        clearInterval(timerId);
+        timerStatus.textContent = 'Submitted.';
+      });
+
+      function escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, s => ({
+          '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+        }[s]));
+      }
+
+      // Initialize
+      imgUrlInput.value = currentUrl;
+      loadImage(currentUrl);
+    })();
+  </script>
+</body>
+</html>
